@@ -1,1 +1,749 @@
+import { useState, useRef, useEffect } from "react";
 
+const CATEGORIES = [
+  { key: "motivation", label: "やる気・意欲", icon: "🔥" },
+  { key: "sleep", label: "睡眠・休息", icon: "🌙" },
+  { key: "relation", label: "人間関係", icon: "🤝" },
+  { key: "physical", label: "体調・身体", icon: "🌿" },
+  { key: "adaptation", label: "環境適応", icon: "🏢" },
+  { key: "mental", label: "気持ち・心", icon: "💭" },
+];
+
+const QUESTIONS = [
+  { cat: "motivation", text: "朝、会社に行くのが楽しみだと感じますか？" },
+  { cat: "motivation", text: "仕事にやりがいや達成感を感じていますか？" },
+  { cat: "motivation", text: "新しい業務を覚えることに前向きですか？" },
+  { cat: "motivation", text: "週末に「また来週も頑張ろう」と思えますか？" },
+  { cat: "sleep", text: "夜、ぐっすり眠れていますか？" },
+  { cat: "sleep", text: "朝、すっきり起きられていますか？" },
+  { cat: "sleep", text: "休日に十分にリフレッシュできていますか？" },
+  { cat: "sleep", text: "寝つきが悪くなったり、夜中に目が覚めることはありませんか？" },
+  { cat: "relation", text: "職場で気軽に話せる人はいますか？" },
+  { cat: "relation", text: "上司や先輩に相談しやすい環境ですか？" },
+  { cat: "relation", text: "孤立感や疎外感を感じることはありませんか？" },
+  { cat: "physical", text: "食欲は普段どおりありますか？" },
+  { cat: "physical", text: "頭痛や肩こりなど身体の不調はありませんか？" },
+  { cat: "physical", text: "通勤による疲労は許容範囲ですか？" },
+  { cat: "adaptation", text: "職場のルールや文化に馴染めていますか？" },
+  { cat: "adaptation", text: "入社前のイメージと現実のギャップは少ないですか？" },
+  { cat: "adaptation", text: "業務量やスピードについていけていますか？" },
+  { cat: "mental", text: "気分が落ち込む日が続いていませんか？" },
+  { cat: "mental", text: "将来に対して希望を持てていますか？" },
+  { cat: "mental", text: "自分の成長を感じられていますか？" },
+  { cat: "mental", text: "趣味や好きなことを楽しめていますか？" },
+];
+
+const OPTIONS = [
+  { label: "とても当てはまる", value: 5, color: "#4ECDC4" },
+  { label: "やや当てはまる", value: 4, color: "#7ED9D3" },
+  { label: "どちらでもない", value: 3, color: "#C4C4C4" },
+  { label: "あまり当てはまらない", value: 2, color: "#F7A072" },
+  { label: "全く当てはまらない", value: 1, color: "#FF6B6B" },
+];
+
+function RadarChart({ scores, size = 300 }) {
+  const center = size / 2;
+  const radius = size * 0.38;
+  const levels = 5;
+
+  const angleStep = (Math.PI * 2) / CATEGORIES.length;
+  const startAngle = -Math.PI / 2;
+
+  const getPoint = (index, value) => {
+    const angle = startAngle + angleStep * index;
+    const r = (value / 5) * radius;
+    return {
+      x: center + r * Math.cos(angle),
+      y: center + r * Math.sin(angle),
+    };
+  };
+
+  const gridLines = [];
+  for (let level = 1; level <= levels; level++) {
+    const points = CATEGORIES.map((_, i) => {
+      const p = getPoint(i, level);
+      return `${p.x},${p.y}`;
+    }).join(" ");
+    gridLines.push(
+      <polygon
+        key={level}
+        points={points}
+        fill="none"
+        stroke="#E8DDD3"
+        strokeWidth={level === 5 ? 1.5 : 0.8}
+        opacity={0.6}
+      />
+    );
+  }
+
+  const axes = CATEGORIES.map((_, i) => {
+    const p = getPoint(i, 5);
+    return (
+      <line
+        key={i}
+        x1={center}
+        y1={center}
+        x2={p.x}
+        y2={p.y}
+        stroke="#E8DDD3"
+        strokeWidth={0.8}
+        opacity={0.5}
+      />
+    );
+  });
+
+  const dataPoints = CATEGORIES.map((cat, i) => {
+    const score = scores[cat.key] || 0;
+    return getPoint(i, score);
+  });
+  const dataPath = dataPoints.map((p) => `${p.x},${p.y}`).join(" ");
+
+  const labels = CATEGORIES.map((cat, i) => {
+    const p = getPoint(i, 5.8);
+    return (
+      <text
+        key={i}
+        x={p.x}
+        y={p.y}
+        textAnchor="middle"
+        dominantBaseline="central"
+        style={{
+          fontSize: "12px",
+          fill: "#6B5B4F",
+          fontFamily: "'Zen Maru Gothic', sans-serif",
+          fontWeight: 500,
+        }}
+      >
+        {cat.icon} {cat.label}
+      </text>
+    );
+  });
+
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <defs>
+        <linearGradient id="radarFill" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#F7A072" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#4ECDC4" stopOpacity="0.3" />
+        </linearGradient>
+      </defs>
+      {gridLines}
+      {axes}
+      <polygon
+        points={dataPath}
+        fill="url(#radarFill)"
+        stroke="#F7A072"
+        strokeWidth={2.5}
+        strokeLinejoin="round"
+        style={{
+          animation: "radarDraw 1s ease-out",
+        }}
+      />
+      {dataPoints.map((p, i) => (
+        <circle
+          key={i}
+          cx={p.x}
+          cy={p.y}
+          r={4}
+          fill="#fff"
+          stroke="#F7A072"
+          strokeWidth={2}
+        />
+      ))}
+      {labels}
+    </svg>
+  );
+}
+
+function ProgressBar({ current, total }) {
+  const pct = ((current + 1) / total) * 100;
+  return (
+    <div style={{ width: "100%", marginBottom: "24px" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          marginBottom: "8px",
+          fontSize: "13px",
+          color: "#A0937D",
+          fontFamily: "'Zen Maru Gothic', sans-serif",
+        }}
+      >
+        <span>
+          質問 {current + 1} / {total}
+        </span>
+        <span>{Math.round(pct)}%</span>
+      </div>
+      <div
+        style={{
+          width: "100%",
+          height: "6px",
+          background: "#F0E8DE",
+          borderRadius: "3px",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${pct}%`,
+            height: "100%",
+            background: "linear-gradient(90deg, #F7A072, #4ECDC4)",
+            borderRadius: "3px",
+            transition: "width 0.4s ease",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function getAdvice(scores) {
+  const total = Object.values(scores).reduce((a, b) => a + b, 0);
+  const avg = total / CATEGORIES.length;
+  const weakest = CATEGORIES.reduce((min, cat) =>
+    scores[cat.key] < scores[min.key] ? cat : min
+  );
+
+  let level, color, summary;
+  if (avg >= 4) {
+    level = "良好 🌈";
+    color = "#4ECDC4";
+    summary =
+      "現時点では良好な状態です。この調子で無理せず過ごしていきましょう。小さな変化にも気づけるよう、定期的なセルフチェックを続けてくださいね。";
+  } else if (avg >= 3) {
+    level = "やや注意 🌤️";
+    color = "#F7C948";
+    summary =
+      "少し気になるサインが見られます。今のうちに自分をいたわる時間を作りましょう。信頼できる人に話を聞いてもらうだけでも気持ちが軽くなることがあります。";
+  } else if (avg >= 2) {
+    level = "注意 🌥️";
+    color = "#F7A072";
+    summary =
+      "ストレスがやや高まっている状態です。一人で抱え込まず、上司や人事、産業医に気軽に相談してみてください。早めの対処が大切です。";
+  } else {
+    level = "要ケア ⛈️";
+    color = "#FF6B6B";
+    summary =
+      "かなり負担がかかっている可能性があります。できるだけ早めに、産業医やカウンセラーなど専門家への相談をおすすめします。あなたの健康が一番大切です。";
+  }
+
+  const tips = {
+    motivation:
+      "💡 小さな目標を設定して達成感を積み重ねてみましょう。「今日これだけはやる」という1つを決めるだけでもOKです。",
+    sleep:
+      "💡 就寝1時間前にはスマホを置いて、リラックスする時間を作りましょう。入浴や軽いストレッチも効果的です。",
+    relation:
+      "💡 まずは挨拶や雑談から。ランチに誘ってみる、同期と話す時間を作るなど、小さな一歩が大きな安心につながります。",
+    physical:
+      "💡 規則正しい食事と適度な運動を心がけましょう。通勤時に一駅歩くだけでも身体は変わってきます。",
+    adaptation:
+      "💡 わからないことは遠慮なく質問しましょう。「聞くのは今のうち」です。メモを取る習慣も適応を助けてくれます。",
+    mental:
+      "💡 気持ちを紙に書き出してみましょう。ジャーナリングは心の整理に効果的です。つらい時は無理せず休んでOKです。",
+  };
+
+  return { level, color, summary, weakest, tip: tips[weakest.key], avg, total };
+}
+
+export default function StressCheckApp() {
+  const [phase, setPhase] = useState("intro");
+  const [currentQ, setCurrentQ] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [scores, setScores] = useState({});
+  const [fadeIn, setFadeIn] = useState(true);
+  const [selectedOption, setSelectedOption] = useState(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.href =
+      "https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap";
+    link.rel = "stylesheet";
+    document.head.appendChild(link);
+  }, []);
+
+  const transition = (callback) => {
+    setFadeIn(false);
+    setTimeout(() => {
+      callback();
+      setFadeIn(true);
+    }, 300);
+  };
+
+  const handleAnswer = (value) => {
+    setSelectedOption(value);
+    const newAnswers = { ...answers, [currentQ]: value };
+    setAnswers(newAnswers);
+
+    setTimeout(() => {
+      setSelectedOption(null);
+      if (currentQ < QUESTIONS.length - 1) {
+        transition(() => setCurrentQ(currentQ + 1));
+      } else {
+        const catScores = {};
+        CATEGORIES.forEach((cat) => {
+          const qs = QUESTIONS.map((q, i) => ({ ...q, idx: i })).filter(
+            (q) => q.cat === cat.key
+          );
+          const sum = qs.reduce((s, q) => s + (newAnswers[q.idx] || 3), 0);
+          catScores[cat.key] = Math.round((sum / qs.length) * 10) / 10;
+        });
+        setScores(catScores);
+        transition(() => setPhase("result"));
+      }
+    }, 350);
+  };
+
+  const restart = () => {
+    transition(() => {
+      setPhase("intro");
+      setCurrentQ(0);
+      setAnswers({});
+      setScores({});
+    });
+  };
+
+  const baseStyle = {
+    fontFamily: "'Zen Maru Gothic', sans-serif",
+    minHeight: "100vh",
+    background: "linear-gradient(160deg, #FFF8F0 0%, #FDE8D8 30%, #E8F5F3 70%, #FFF5EE 100%)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "flex-start",
+    padding: "20px",
+  };
+
+  const cardStyle = {
+    background: "rgba(255,255,255,0.85)",
+    backdropFilter: "blur(12px)",
+    borderRadius: "24px",
+    padding: "36px 28px",
+    maxWidth: "520px",
+    width: "100%",
+    boxShadow: "0 8px 40px rgba(180,150,120,0.1), 0 1px 3px rgba(180,150,120,0.08)",
+    opacity: fadeIn ? 1 : 0,
+    transform: fadeIn ? "translateY(0)" : "translateY(12px)",
+    transition: "opacity 0.3s ease, transform 0.3s ease",
+    marginTop: "20px",
+  };
+
+  if (phase === "intro") {
+    return (
+      <div style={baseStyle}>
+        <div style={cardStyle}>
+          <div style={{ textAlign: "center", marginBottom: "28px" }}>
+            <div style={{ fontSize: "52px", marginBottom: "12px" }}>🌱</div>
+            <h1
+              style={{
+                fontSize: "24px",
+                fontWeight: 700,
+                color: "#5B4A3F",
+                margin: "0 0 8px",
+                letterSpacing: "0.5px",
+              }}
+            >
+              五月病セルフチェック
+            </h1>
+            <p
+              style={{
+                fontSize: "14px",
+                color: "#A0937D",
+                margin: 0,
+                lineHeight: 1.7,
+              }}
+            >
+              新入社員のための早期ストレスチェック
+            </p>
+          </div>
+
+          <div
+            style={{
+              background: "linear-gradient(135deg, #FFF5EE, #F0EFEB)",
+              borderRadius: "16px",
+              padding: "20px",
+              marginBottom: "28px",
+            }}
+          >
+            <p
+              style={{
+                fontSize: "14px",
+                color: "#6B5B4F",
+                lineHeight: 1.8,
+                margin: 0,
+              }}
+            >
+              このチェックでは、新しい環境でのストレス状態を
+              <strong>6つの観点</strong>から確認します。
+              全{QUESTIONS.length}問で、所要時間は約3分です。
+              <br />
+              <br />
+              正解・不正解はありません。今のあなたの気持ちに
+              一番近いものを選んでくださいね。
+            </p>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "28px", justifyContent: "center" }}>
+            {CATEGORIES.map((cat) => (
+              <span
+                key={cat.key}
+                style={{
+                  background: "#fff",
+                  border: "1px solid #E8DDD3",
+                  borderRadius: "20px",
+                  padding: "6px 14px",
+                  fontSize: "12px",
+                  color: "#6B5B4F",
+                }}
+              >
+                {cat.icon} {cat.label}
+              </span>
+            ))}
+          </div>
+
+          <button
+            onClick={() => transition(() => setPhase("quiz"))}
+            style={{
+              width: "100%",
+              padding: "16px",
+              background: "linear-gradient(135deg, #F7A072, #F4845F)",
+              color: "#fff",
+              border: "none",
+              borderRadius: "14px",
+              fontSize: "16px",
+              fontWeight: 700,
+              fontFamily: "'Zen Maru Gothic', sans-serif",
+              cursor: "pointer",
+              boxShadow: "0 4px 16px rgba(247,160,114,0.35)",
+              transition: "transform 0.2s, box-shadow 0.2s",
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.transform = "translateY(-2px)";
+              e.target.style.boxShadow = "0 6px 24px rgba(247,160,114,0.45)";
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.transform = "translateY(0)";
+              e.target.style.boxShadow = "0 4px 16px rgba(247,160,114,0.35)";
+            }}
+          >
+            チェックをはじめる 🌸
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "quiz") {
+    const q = QUESTIONS[currentQ];
+    const cat = CATEGORIES.find((c) => c.key === q.cat);
+    return (
+      <div style={baseStyle}>
+        <div style={cardStyle}>
+          <ProgressBar current={currentQ} total={QUESTIONS.length} />
+
+          <div
+            style={{
+              display: "inline-block",
+              background: "#FFF5EE",
+              borderRadius: "20px",
+              padding: "5px 14px",
+              fontSize: "12px",
+              color: "#A0937D",
+              marginBottom: "20px",
+            }}
+          >
+            {cat.icon} {cat.label}
+          </div>
+
+          <h2
+            style={{
+              fontSize: "18px",
+              fontWeight: 700,
+              color: "#5B4A3F",
+              lineHeight: 1.7,
+              margin: "0 0 28px",
+            }}
+          >
+            {q.text}
+          </h2>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => handleAnswer(opt.value)}
+                style={{
+                  padding: "14px 18px",
+                  background:
+                    selectedOption === opt.value
+                      ? opt.color + "22"
+                      : "#FAFAF7",
+                  border: `2px solid ${
+                    selectedOption === opt.value ? opt.color : "#EDE7DF"
+                  }`,
+                  borderRadius: "12px",
+                  fontSize: "15px",
+                  fontFamily: "'Zen Maru Gothic', sans-serif",
+                  fontWeight: 500,
+                  color: "#5B4A3F",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  transition: "all 0.2s ease",
+                  transform:
+                    selectedOption === opt.value ? "scale(1.02)" : "scale(1)",
+                }}
+                onMouseEnter={(e) => {
+                  if (selectedOption !== opt.value) {
+                    e.target.style.borderColor = opt.color;
+                    e.target.style.background = opt.color + "11";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (selectedOption !== opt.value) {
+                    e.target.style.borderColor = "#EDE7DF";
+                    e.target.style.background = "#FAFAF7";
+                  }
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {currentQ > 0 && (
+            <button
+              onClick={() => transition(() => setCurrentQ(currentQ - 1))}
+              style={{
+                marginTop: "16px",
+                background: "none",
+                border: "none",
+                color: "#A0937D",
+                fontSize: "13px",
+                cursor: "pointer",
+                fontFamily: "'Zen Maru Gothic', sans-serif",
+              }}
+            >
+              ← 前の質問に戻る
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "result") {
+    const advice = getAdvice(scores);
+    return (
+      <div style={baseStyle}>
+        <div style={{ ...cardStyle, maxWidth: "560px" }}>
+          <div style={{ textAlign: "center", marginBottom: "24px" }}>
+            <div style={{ fontSize: "42px", marginBottom: "8px" }}>📊</div>
+            <h1
+              style={{
+                fontSize: "22px",
+                fontWeight: 700,
+                color: "#5B4A3F",
+                margin: "0 0 6px",
+              }}
+            >
+              あなたのチェック結果
+            </h1>
+            <p style={{ fontSize: "13px", color: "#A0937D", margin: 0 }}>
+              6つの観点からの分析
+            </p>
+          </div>
+
+          <div
+            style={{
+              background: `linear-gradient(135deg, ${advice.color}15, ${advice.color}08)`,
+              border: `2px solid ${advice.color}40`,
+              borderRadius: "16px",
+              padding: "20px",
+              textAlign: "center",
+              marginBottom: "24px",
+            }}
+          >
+            <div style={{ fontSize: "14px", color: "#A0937D", marginBottom: "4px" }}>
+              総合評価
+            </div>
+            <div
+              style={{
+                fontSize: "28px",
+                fontWeight: 700,
+                color: advice.color,
+                marginBottom: "4px",
+              }}
+            >
+              {advice.level}
+            </div>
+            <div style={{ fontSize: "14px", color: "#6B5B4F" }}>
+              平均スコア：{advice.avg.toFixed(1)} / 5.0
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              marginBottom: "20px",
+            }}
+          >
+            <RadarChart scores={scores} size={320} />
+          </div>
+
+          <div style={{ marginBottom: "20px" }}>
+            {CATEGORIES.map((cat) => (
+              <div
+                key={cat.key}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "10px 0",
+                  borderBottom: "1px solid #F0E8DE",
+                }}
+              >
+                <span style={{ fontSize: "18px", width: "28px" }}>{cat.icon}</span>
+                <span
+                  style={{
+                    flex: 1,
+                    fontSize: "13px",
+                    color: "#6B5B4F",
+                    fontWeight: 500,
+                  }}
+                >
+                  {cat.label}
+                </span>
+                <div
+                  style={{
+                    width: "100px",
+                    height: "6px",
+                    background: "#F0E8DE",
+                    borderRadius: "3px",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${(scores[cat.key] / 5) * 100}%`,
+                      height: "100%",
+                      background:
+                        scores[cat.key] >= 4
+                          ? "#4ECDC4"
+                          : scores[cat.key] >= 3
+                          ? "#F7C948"
+                          : scores[cat.key] >= 2
+                          ? "#F7A072"
+                          : "#FF6B6B",
+                      borderRadius: "3px",
+                      transition: "width 0.8s ease",
+                    }}
+                  />
+                </div>
+                <span
+                  style={{
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    color: "#5B4A3F",
+                    width: "32px",
+                    textAlign: "right",
+                  }}
+                >
+                  {scores[cat.key].toFixed(1)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              background: "#FFF9F5",
+              borderRadius: "14px",
+              padding: "18px",
+              marginBottom: "16px",
+              borderLeft: `4px solid ${advice.color}`,
+            }}
+          >
+            <p
+              style={{
+                fontSize: "14px",
+                color: "#6B5B4F",
+                lineHeight: 1.8,
+                margin: 0,
+              }}
+            >
+              {advice.summary}
+            </p>
+          </div>
+
+          <div
+            style={{
+              background: "#F0FAF8",
+              borderRadius: "14px",
+              padding: "18px",
+              marginBottom: "28px",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "12px",
+                color: "#4ECDC4",
+                fontWeight: 700,
+                marginBottom: "8px",
+              }}
+            >
+              {advice.weakest.icon} {advice.weakest.label}へのアドバイス
+            </div>
+            <p
+              style={{
+                fontSize: "14px",
+                color: "#6B5B4F",
+                lineHeight: 1.8,
+                margin: 0,
+              }}
+            >
+              {advice.tip}
+            </p>
+          </div>
+
+          <div
+            style={{
+              background: "#FFF5EE",
+              borderRadius: "12px",
+              padding: "14px",
+              marginBottom: "24px",
+              textAlign: "center",
+              fontSize: "12px",
+              color: "#A0937D",
+              lineHeight: 1.7,
+            }}
+          >
+            ※ このチェックは医療診断ではありません。
+            <br />
+            気になる結果が出た場合は、産業医やカウンセラーにご相談ください。
+          </div>
+
+          <button
+            onClick={restart}
+            style={{
+              width: "100%",
+              padding: "14px",
+              background: "linear-gradient(135deg, #F7A072, #F4845F)",
+              color: "#fff",
+              border: "none",
+              borderRadius: "14px",
+              fontSize: "15px",
+              fontWeight: 700,
+              fontFamily: "'Zen Maru Gothic', sans-serif",
+              cursor: "pointer",
+              boxShadow: "0 4px 16px rgba(247,160,114,0.35)",
+            }}
+          >
+            もう一度チェックする 🔄
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
